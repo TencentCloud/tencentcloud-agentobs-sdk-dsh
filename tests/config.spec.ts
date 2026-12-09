@@ -209,6 +209,7 @@ describe('resolveClsConfig API Key auth', () => {
   it('prefers the plugin setting over CLS_API_KEY', () => {
     process.env['CLS_API_KEY'] = 'env-api-key'
     const resolved = resolveClsConfig(testConfig({ apiKey: 'plugin-api-key' }))
+    expect('missing' in resolved).toBe(false)
     if (!('missing' in resolved)) expect(resolved.apiKey).toBe('plugin-api-key')
   })
 
@@ -225,6 +226,7 @@ describe('resolveClsConfig API Key auth', () => {
 
   it('leaves apiKey empty when only secrets are configured', () => {
     const resolved = resolveClsConfig(testConfig())
+    expect('missing' in resolved).toBe(false)
     if (!('missing' in resolved)) expect(resolved.apiKey).toBe('')
   })
 
@@ -232,8 +234,20 @@ describe('resolveClsConfig API Key auth', () => {
     const result = resolveClsConfig(testConfig({ apiKey: 'bad key' }))
     expect('missing' in result).toBe(true)
     if ('missing' in result) {
-      expect(result.missing).toContain('CLS_API_KEY (must not contain whitespace or control characters)')
+      expect(result.missing).toContain('CLS_API_KEY (must be printable ASCII without whitespace)')
       expect(result.missing.join(' ')).not.toContain('bad key')
+    }
+  })
+
+  it.each([
+    ['a full-width character', 'key\uff21abc'],
+    ['a smart quote', '\u201ckey\u201d'],
+    ['a Latin-1 character', 'k\u00e9y'],
+  ])('rejects an API Key containing %s, which cannot be sent in a header', (_label, apiKey) => {
+    const result = resolveClsConfig(testConfig({ apiKey }))
+    expect('missing' in result).toBe(true)
+    if ('missing' in result) {
+      expect(result.missing).toContain('CLS_API_KEY (must be printable ASCII without whitespace)')
     }
   })
 })

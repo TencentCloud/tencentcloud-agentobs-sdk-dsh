@@ -125,6 +125,90 @@ describe('CLSFlusher API Key transport', () => {
     expect(logger.messages.join('\n')).toContain('exceed retry times')
   })
 
+  function counts(f: CLSFlusher) {
+    const c = f as unknown as { sentCount: number, failedCount: number }
+    return { sent: c.sentCount, failed: c.failedCount }
+  }
+
+  it.each([404, 413])('counts a %i as lost instead of sent', async (status) => {
+    const cls = await fakeCls(status)
+    server = cls.server
+    flusher = new CLSFlusher(testResolvedConfig({ endpoint: cls.endpoint, apiKey: 'test-api-key', debug: true }), logger)
+    flusher.start()
+    flusher.enqueue(span('chat missing topic'))
+    await flusher.flush()
+
+    expect(cls.received).toHaveLength(1)
+    expect(counts(flusher)).toEqual({ sent: 0, failed: 1 })
+    const log = logger.messages.join('\n')
+    expect(log).toContain(`${status} (non-retryable`)
+    expect(log).not.toContain('uploaded 1 spans')
+  })
+
+  it('counts a 404 as lost on the signed transport too', async () => {
+    const cls = await fakeCls(404)
+    server = cls.server
+    flusher = new CLSFlusher(testResolvedConfig({ endpoint: cls.endpoint }), logger)
+    flusher.start()
+    flusher.enqueue(span('chat signed missing topic'))
+    await flusher.flush()
+
+    expect(counts(flusher)).toEqual({ sent: 0, failed: 1 })
+    expect(logger.messages.join('\n')).toContain('404 (non-retryable')
+  })
+
+  it('classifies a 403 that exhausted retries and points at the credentials', async () => {
+    const cls = await fakeCls(403)
+    server = cls.server
+    flusher = new CLSFlusher(testResolvedConfig({ endpoint: cls.endpoint, apiKey: 'test-api-key', retryTimes: 2 }), logger)
+    flusher.start()
+    flusher.enqueue(span('chat forbidden'))
+    await flusher.flush()
+
+    expect(counts(flusher)).toEqual({ sent: 0, failed: 1 })
+    const log = logger.messages.join('\n')
+    expect(log).toContain('403 (non-retryable')
+    expect(log).toContain('check CLS_API_KEY')
+  })
+
+  it('accepts an endpoint whose scheme is not lower case', async () => {
+    const cls = await fakeCls(200)
+    server = cls.server
+    flusher = new CLSFlusher(testResolvedConfig({ endpoint: cls.endpoint.replace('http://', 'HTTP://'), apiKey: 'test-api-key' }), logger)
+    flusher.start()
+    flusher.enqueue(span('chat upper scheme'))
+    await flusher.flush()
+
+    expect(cls.received).toHaveLength(1)
+    expect(counts(flusher)).toEqual({ sent: 1, failed: 0 })
+  })
+
+  it('goes through HTTP_PROXY like the SDK transport', async () => {
+    // The proxy answers as CLS; the target host does not resolve, so the
+    // request can only succeed by going through the proxy.
+    const proxy = await fakeCls(200)
+    server = proxy.server
+    const saved = { HTTP_PROXY: process.env['HTTP_PROXY'], NO_PROXY: process.env['NO_PROXY'] }
+    process.env['HTTP_PROXY'] = proxy.endpoint
+    delete process.env['NO_PROXY']
+    try {
+      flusher = new CLSFlusher(testResolvedConfig({ endpoint: 'http://cls.example.invalid', apiKey: 'test-api-key' }), logger)
+      flusher.start()
+      flusher.enqueue(span('chat via proxy'))
+      await flusher.flush()
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k]
+        else process.env[k] = v
+      }
+    }
+
+    expect(proxy.received).toHaveLength(1)
+    expect(proxy.received[0]!.url).toBe('http://cls.example.invalid/structuredlog?topic_id=test-topic-id-12345')
+    expect(proxy.received[0]!.headers['x-cls-apikey']).toBe('test-api-key')
+    expect(counts(flusher!)).toEqual({ sent: 1, failed: 0 })
+  })
+
   it('warns when the API Key would travel over plain http', () => {
     flusher = new CLSFlusher(testResolvedConfig({ endpoint: 'http://127.0.0.1:1', apiKey: 'test-api-key' }), logger)
     flusher.start()
