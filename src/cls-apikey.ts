@@ -9,12 +9,13 @@
  */
 
 import { deflateRawSync } from 'node:zlib'
+import axios from 'axios'
 
 /** Mirrors the SDK's `HTTP_SEND_TIME_OUT`. */
 const SEND_TIMEOUT_MS = 60_000
 
-/** Computed by fetch from the URL and body; forwarding the SDK's values would be wrong. */
-const FETCH_MANAGED_HEADERS = new Set(['host', 'content-length'])
+/** Computed by axios from the URL and body; forwarding the SDK's values would be wrong. */
+const TRANSPORT_MANAGED_HEADERS = new Set(['host', 'content-length'])
 
 /** Placeholder UIN that satisfies the SDK constructor; never sent, since `sendLogs` is replaced. */
 export const API_KEY_PLACEHOLDER_UIN = '0'
@@ -45,36 +46,31 @@ export interface ApiKeyCapableClient {
 /**
  * Replace the client's send step with one that authenticates by API Key.
  *
- * Non-2xx responses are thrown in axios' error shape (`error.response.status`)
- * because that is what `PutLogs` inspects: 401/404/413 stop immediately, other
- * failures go through the SDK's retry loop as before.
+ * Sent through axios like the SDK's own transport, so HTTP(S)_PROXY is honoured
+ * and non-2xx responses reject with `error.response.status`, which is what
+ * `PutLogs` inspects: 401/404/413 stop immediately, other failures go through
+ * the SDK's retry loop as before.
  */
 export function useApiKeyAuth(client: ApiKeyCapableClient, apiKey: string): void {
   client.sendLogs = async (_method, resourceUri, _urlParameter, headParameter, body, topic) => {
     const headers: Record<string, string> = {}
     headParameter.forEach((value, key) => {
-      if (!FETCH_MANAGED_HEADERS.has(key.toLowerCase())) headers[key] = value
+      if (!TRANSPORT_MANAGED_HEADERS.has(key.toLowerCase())) headers[key] = value
     })
     headers['User-Agent'] = client.userAgent
     // Must name the codec actually applied below, or CLS rejects the body.
     headers['x-cls-compress-type'] = 'deflate'
     headers['x-cls-apikey'] = apiKey
 
-    const url = `${client.httpType}${client.hostName}${resourceUri}?topic_id=${encodeURIComponent(topic)}`
-    const res = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: deflateRawSync(body),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-    })
-    const response: SendLogsResponse = {
+    const res = await axios.post<string>(
+      `${client.httpType}${client.hostName}${resourceUri}?topic_id=${encodeURIComponent(topic)}`,
+      deflateRawSync(body),
+      { headers, timeout: SEND_TIMEOUT_MS, responseType: 'text' },
+    )
+    return {
       status: res.status,
-      headers: Object.fromEntries(res.headers),
-      data: await res.text(),
+      headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, String(v)])),
+      data: res.data,
     }
-    if (!res.ok) {
-      throw Object.assign(new Error(`Request failed with status code ${res.status}`), { response })
-    }
-    return response
   }
 }

@@ -140,10 +140,11 @@ export function resolveClsConfig(config: Config): ResolveResult {
 
   // Auth precedence: API Key > secretId + secretKey (signed) > digits-only UIN
   // (weak auth). The first complete one wins; the rest are ignored.
-  // An API Key travels verbatim in a header, so whitespace or control
-  // characters would make the request fail with the key echoed in the error.
+  // An API Key travels verbatim in a header, so anything outside printable
+  // ASCII (whitespace, control characters, a pasted full-width character or
+  // smart quote) would make every request fail instead of failing at startup.
   // A malformed key is reported rather than silently falling back.
-  const apiKeyValid = !/[\s\x00-\x1f\x7f]/.test(apiKey)
+  const apiKeyValid = /^[\x21-\x7e]+$/.test(apiKey)
   const hasApiKey = apiKey !== ''
   const hasStrongAuth = secretId !== '' && secretKey !== ''
   const hasWeakAuth = uin !== '' && /^\d+$/.test(uin)
@@ -155,7 +156,7 @@ export function resolveClsConfig(config: Config): ResolveResult {
     if (!topicId) missing.push('CLS_TOPIC_ID')
     if (!hasAuth) {
       if (hasApiKey) {
-        missing.push('CLS_API_KEY (must not contain whitespace or control characters)')
+        missing.push('CLS_API_KEY (must be printable ASCII without whitespace)')
       } else if (uin !== '') {
         missing.push('CLS_UIN (must be a digits-only string)')
       } else {

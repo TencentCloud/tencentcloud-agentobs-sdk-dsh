@@ -32,7 +32,7 @@ const { AsyncClient, LogItem, Content, LogGroup, PutLogsRequest } = require('ten
 }
 
 interface ClsClient extends ApiKeyCapableClient {
-  PutLogs(request: ClsPutLogsRequest): Promise<{ getHeader?(key: string): unknown }>
+  PutLogs(request: ClsPutLogsRequest): Promise<{ getHeader?(key: string): unknown; getHttpStatusCode?(): number }>
 }
 interface ClsLogItem {
   pushBack(content: ClsContent): void
@@ -64,7 +64,7 @@ export class CLSFlusher {
 
   /** Initialize CLS client and start periodic flushing. */
   start(): void {
-    const endpoint = this.config.endpoint.replace(/^https?:\/\//, '')
+    const endpoint = this.config.endpoint.replace(/^https?:\/\//i, '')
     const { apiKey } = this.config
     if (apiKey) {
       // The key is sent as-is, so default to https; the SDK itself would pick
@@ -173,10 +173,11 @@ export class CLSFlusher {
         this.failedCount += batch.length
         const message = (err as Error).message
         // The SDK's exceptions carry no status field; it only appears in the
-        // message, e.g. "send log failed with HTTP 401. topic=...".
+        // message, either "send log failed with HTTP 401. topic=..." or, after
+        // retries, "... error: Request failed with status code 403".
         const status = (err as { code?: number; statusCode?: number })?.code
           ?? (err as { code?: number; statusCode?: number })?.statusCode
-          ?? Number(/\bHTTP (\d{3})\b/.exec(message ?? '')?.[1] ?? 0)
+          ?? Number(/\b(?:HTTP|status code) (\d{3})\b/.exec(message ?? '')?.[1] ?? 0)
         // Identify the lost spans so data gaps can be traced back to a request.
         const lost = batch.map(s => this.describeSpan(s)).join('; ')
         if (message.includes('InvalidLogSize')) {
@@ -188,8 +189,10 @@ export class CLSFlusher {
             + `${message} | ${lost}`,
           )
         } else if (status >= 400 && status < 500) {
-          // 401 will not fix itself; point at the credentials instead of the data.
-          const hint = status === 401 ? ' — CLS rejected the credentials, check CLS_API_KEY / secrets' : ''
+          // 401/403 will not fix themselves; point at the credentials instead of the data.
+          const hint = status === 401 || status === 403
+            ? ' — CLS rejected the credentials, check CLS_API_KEY / secrets'
+            : ''
           this.logger.warn(
             `[cls-dsh] ${status} (non-retryable${hint}), dropped ${batch.length} spans `
             + `(${batchBytes}B): ${message} | ${lost}`,
@@ -314,6 +317,15 @@ export class CLSFlusher {
 
     const request = new PutLogsRequest(this.config.topicId, logGroup)
     const response = await this.client.PutLogs(request)
+    // PutLogs resolves instead of throwing on 404 and 413, so a lost batch
+    // would otherwise be counted as sent.
+    const status = response?.getHttpStatusCode?.()
+    if (status !== undefined && status !== 200) {
+      throw Object.assign(
+        new Error(`send log failed with HTTP ${status}. topic=${this.config.topicId}`),
+        { statusCode: status },
+      )
+    }
     if (this.config.debug) {
       // getHeader returns [] for a missing header, which stringifies to ''.
       const requestId = String(response.getHeader?.('x-cls-requestid') ?? '')
