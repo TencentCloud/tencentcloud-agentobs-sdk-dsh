@@ -1,0 +1,63 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+
+      - name: Verify tag matches package version
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TS_VERSION=$(sed -nE "s/^[[:space:]]*export const VERSION = ['\"]([^'\"]+)['\"].*/\1/p" src/version.ts | head -n 1)
+          echo "tag=${GITHUB_REF_NAME} tag_version=${TAG_VERSION}"
+          echo "package.json=${PKG_VERSION} src/version.ts=${TS_VERSION}"
+          if [ "${GITHUB_REF_NAME}" = "${TAG_VERSION}" ] || [ -z "${TS_VERSION}" ]; then
+            echo "::error::unexpected tag or missing VERSION in src/version.ts"
+            exit 1
+          fi
+          if [ "${TAG_VERSION}" != "${PKG_VERSION}" ] || [ "${TAG_VERSION}" != "${TS_VERSION}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json=${PKG_VERSION} / src/version.ts=${TS_VERSION}"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm run check
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Publish
+        run: pnpm publish --no-git-checks --registry https://registry.npmjs.org/
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
