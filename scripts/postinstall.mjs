@@ -17,10 +17,12 @@ ${BOLD}Next steps — configure CLS credentials:${RESET}
 
 ${CYAN}Option 1: Environment variables (recommended for local dev)${RESET}
 
-  export CLS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
-  export CLS_TOPIC_ID=<your-topic-id>
-  export CLS_SECRET_ID=<your-secret-id>
-  export CLS_SECRET_KEY=<your-secret-key>
+  export AGENTOBS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
+  export AGENTOBS_TOPIC_ID=<your-topic-id>
+  export AGENTOBS_SECRET_ID=<your-secret-id>
+  export AGENTOBS_SECRET_KEY=<your-secret-key>
+
+  (legacy CLS_* names are still accepted; AGENTOBS_* wins when both are set)
 
 ${CYAN}Option 2: Plugin config file${RESET}
 

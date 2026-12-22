@@ -87,21 +87,25 @@ dsh plugin --profile harness remove tencentcloud-agentobs-sdk-dsh
 ### Environment variables (recommended)
 
 ```sh
-export CLS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
-export CLS_TOPIC_ID=your-topic-id
-export CLS_SERVICE_NAME=dsh-agent
+export AGENTOBS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
+export AGENTOBS_TOPIC_ID=your-topic-id
+export AGENTOBS_SERVICE_NAME=dsh-agent
 
 # Authentication (choose one; if several are set: API Key > SecretId/SecretKey > UIN):
 # Option 1 (API Key):
-export CLS_API_KEY=your-api-key
+export AGENTOBS_API_KEY=your-api-key
 # Option 2 (strong auth): SecretId + SecretKey
-# export CLS_SECRET_ID=your-secret-id
-# export CLS_SECRET_KEY=your-secret-key
+# export AGENTOBS_SECRET_ID=your-secret-id
+# export AGENTOBS_SECRET_KEY=your-secret-key
 # Option 3 (authless / weak auth): digits-only UIN
-# export CLS_UIN=your-uin
+# export AGENTOBS_UIN=your-uin
 
 dsh --profile web
 ```
+
+The legacy `CLS_*` names (`CLS_ENDPOINT`, etc.) are still accepted, so existing setups keep
+working. A blank `AGENTOBS_*` value falls back to the legacy name; when both are set to
+different values, `AGENTOBS_*` wins and a warning naming only the variables is logged once.
 
 ### Plugin config file
 
@@ -144,13 +148,13 @@ Or set `captureContent: false` in the plugin configuration.
 | Setting | Default | Description |
 | --- | --- | --- |
 | `enabled` | `true` | Disable collection without uninstalling the plugin |
-| `endpoint` | `CLS_ENDPOINT` | CLS API endpoint |
-| `topicId` | `CLS_TOPIC_ID` | CLS log topic ID |
-| `apiKey` | `CLS_API_KEY` | CLS API Key. Takes precedence; SecretId/SecretKey and `uin` are ignored when set |
-| `secretId` | `CLS_SECRET_ID` | Tencent Cloud SecretId (strong auth, used when no API Key is set) |
-| `secretKey` | `CLS_SECRET_KEY` | Tencent Cloud SecretKey (strong auth, used when no API Key is set) |
-| `uin` | `CLS_UIN` | Tencent Cloud UIN for authless (weak auth) upload (digits only, used only when neither API Key nor SecretId/SecretKey is set) |
-| `serviceName` | `deepseek-harness` | Service name |
+| `endpoint` | `AGENTOBS_ENDPOINT` (legacy `CLS_ENDPOINT`) | CLS API endpoint |
+| `topicId` | `AGENTOBS_TOPIC_ID` (legacy `CLS_TOPIC_ID`) | CLS log topic ID |
+| `apiKey` | `AGENTOBS_API_KEY` (legacy `CLS_API_KEY`) | CLS API Key. Takes precedence; SecretId/SecretKey and `uin` are ignored when set |
+| `secretId` | `AGENTOBS_SECRET_ID` (legacy `CLS_SECRET_ID`) | Tencent Cloud SecretId (strong auth, used when no API Key is set) |
+| `secretKey` | `AGENTOBS_SECRET_KEY` (legacy `CLS_SECRET_KEY`) | Tencent Cloud SecretKey (strong auth, used when no API Key is set) |
+| `uin` | `AGENTOBS_UIN` (legacy `CLS_UIN`) | Tencent Cloud UIN for authless (weak auth) upload (digits only, used only when neither API Key nor SecretId/SecretKey is set) |
+| `serviceName` | `deepseek-harness` | Service name; also reads `AGENTOBS_SERVICE_NAME` (legacy `CLS_SERVICE_NAME`) and `OTEL_SERVICE_NAME` |
 | `captureContent` | `true` | Capture prompts/responses/tool content (set to `false` to disable) |
 | `contentMaxChars` | `128000` | Maximum characters per content attribute |
 | `batchMaxSize` | `32` | Maximum spans per upload batch |

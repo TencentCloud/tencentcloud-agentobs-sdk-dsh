@@ -89,8 +89,8 @@ describe('plugin lifecycle', () => {
     }))
 
     expect(mocks.DshClsCoordinator).not.toHaveBeenCalled()
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('missing: CLS_ENDPOINT'))
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('export CLS_ENDPOINT'))
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('missing: AGENTOBS_ENDPOINT'))
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('export AGENTOBS_ENDPOINT'))
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('cordis.patch.yml'))
   })
 

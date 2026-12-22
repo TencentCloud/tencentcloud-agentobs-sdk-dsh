@@ -104,6 +104,8 @@ export interface ResolvedClsConfig {
   flushIntervalMs: number
   retryTimes: number
   debug: boolean
+  /** Non-fatal configuration warnings (e.g. conflicting AGENTOBS_* / CLS_* env vars). */
+  warnings: string[]
 }
 
 /**
@@ -124,18 +126,43 @@ function parseResourceAttributesEnv(env: string | undefined): Record<string, str
 
 export type ResolveResult =
   | ResolvedClsConfig
-  | { missing: string[] }
+  | { missing: string[]; warnings: string[] }
+
+/**
+ * Read an environment variable that has a preferred AGENTOBS_* name and a
+ * legacy CLS_* alias. A blank AGENTOBS_* value counts as unset and falls back
+ * to the legacy name. When both are set to different values the preferred one
+ * wins and a warning naming only the variables is recorded (never values).
+ */
+function envAlias(
+  environment: NodeJS.ProcessEnv,
+  primary: string,
+  legacy: string,
+  warnings: string[],
+): string {
+  const preferred = environment[primary]?.trim() ?? ''
+  const fallback = environment[legacy]?.trim() ?? ''
+  if (preferred !== '') {
+    if (fallback !== '' && fallback !== preferred) {
+      warnings.push(`both ${primary} and ${legacy} are set with different values, using ${primary}`)
+    }
+    return preferred
+  }
+  return fallback
+}
 
 export function resolveClsConfig(config: Config): ResolveResult {
-  const endpoint = config.endpoint || process.env['CLS_ENDPOINT'] || ''
-  const topicId = config.topicId || process.env['CLS_TOPIC_ID'] || ''
-  const apiKey = (config.apiKey || process.env['CLS_API_KEY'] || '').trim()
-  const secretId = config.secretId || process.env['CLS_SECRET_ID'] || ''
-  const secretKey = config.secretKey || process.env['CLS_SECRET_KEY'] || ''
-  const uin = config.uin || process.env['CLS_UIN'] || ''
+  const warnings: string[] = []
+  const env = process.env
+  const endpoint = config.endpoint || envAlias(env, 'AGENTOBS_ENDPOINT', 'CLS_ENDPOINT', warnings)
+  const topicId = config.topicId || envAlias(env, 'AGENTOBS_TOPIC_ID', 'CLS_TOPIC_ID', warnings)
+  const apiKey = (config.apiKey || envAlias(env, 'AGENTOBS_API_KEY', 'CLS_API_KEY', warnings)).trim()
+  const secretId = config.secretId || envAlias(env, 'AGENTOBS_SECRET_ID', 'CLS_SECRET_ID', warnings)
+  const secretKey = config.secretKey || envAlias(env, 'AGENTOBS_SECRET_KEY', 'CLS_SECRET_KEY', warnings)
+  const uin = config.uin || envAlias(env, 'AGENTOBS_UIN', 'CLS_UIN', warnings)
   const serviceName = config.serviceName
-    || process.env['CLS_SERVICE_NAME']
-    || process.env['OTEL_SERVICE_NAME']
+    || envAlias(env, 'AGENTOBS_SERVICE_NAME', 'CLS_SERVICE_NAME', warnings)
+    || env['OTEL_SERVICE_NAME']
     || 'deepseek-harness'
 
   // Auth precedence: API Key > secretId + secretKey (signed) > digits-only UIN
@@ -152,22 +179,22 @@ export function resolveClsConfig(config: Config): ResolveResult {
 
   if (!endpoint || !topicId || !hasAuth) {
     const missing: string[] = []
-    if (!endpoint) missing.push('CLS_ENDPOINT')
-    if (!topicId) missing.push('CLS_TOPIC_ID')
+    if (!endpoint) missing.push('AGENTOBS_ENDPOINT')
+    if (!topicId) missing.push('AGENTOBS_TOPIC_ID')
     if (!hasAuth) {
       if (hasApiKey) {
-        missing.push('CLS_API_KEY (must be printable ASCII without whitespace)')
+        missing.push('AGENTOBS_API_KEY / CLS_API_KEY (must be printable ASCII without whitespace)')
       } else if (uin !== '') {
-        missing.push('CLS_UIN (must be a digits-only string)')
+        missing.push('AGENTOBS_UIN (must be a digits-only string)')
       } else {
-        missing.push('CLS_API_KEY (or CLS_SECRET_ID + CLS_SECRET_KEY, or CLS_UIN)')
+        missing.push('AGENTOBS_API_KEY (or AGENTOBS_SECRET_ID + AGENTOBS_SECRET_KEY, or AGENTOBS_UIN)')
       }
     }
-    return { missing }
+    return { missing, warnings }
   }
 
   // Merge: env OTEL_RESOURCE_ATTRIBUTES < plugin resourceAttributes (plugin wins)
-  const envAttrs = parseResourceAttributesEnv(process.env['OTEL_RESOURCE_ATTRIBUTES'])
+  const envAttrs = parseResourceAttributesEnv(env['OTEL_RESOURCE_ATTRIBUTES'])
   const resourceAttributes: Record<string, string> = { ...envAttrs, ...config.resourceAttributes }
 
   return {
@@ -187,5 +214,6 @@ export function resolveClsConfig(config: Config): ResolveResult {
     flushIntervalMs: config.flushIntervalMs,
     retryTimes: config.retryTimes,
     debug: config.debug,
+    warnings,
   }
 }
