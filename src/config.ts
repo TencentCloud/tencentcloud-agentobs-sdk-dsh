@@ -185,7 +185,7 @@ export function resolveClsConfig(config: Config): ResolveResult {
       if (hasApiKey) {
         missing.push('AGENTOBS_API_KEY / CLS_API_KEY (must be printable ASCII without whitespace)')
       } else if (uin !== '') {
-        missing.push('AGENTOBS_UIN (must be a digits-only string)')
+        missing.push('AGENTOBS_UIN / CLS_UIN (must be a digits-only string)')
       } else {
         missing.push('AGENTOBS_API_KEY (or AGENTOBS_SECRET_ID + AGENTOBS_SECRET_KEY, or AGENTOBS_UIN)')
       }

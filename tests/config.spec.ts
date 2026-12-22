@@ -139,7 +139,7 @@ describe('resolveClsConfig', () => {
     const result = resolveClsConfig(config)
     expect('missing' in result).toBe(true)
     if ('missing' in result) {
-      expect(result.missing).toContain('AGENTOBS_UIN (must be a digits-only string)')
+      expect(result.missing).toContain('AGENTOBS_UIN / CLS_UIN (must be a digits-only string)')
     }
   })
 
