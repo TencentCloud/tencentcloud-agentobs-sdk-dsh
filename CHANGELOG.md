@@ -5,6 +5,14 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.2] - 2026-12-22
+
+### 新增
+
+- **支持 `AGENTOBS_*` 环境变量**，文档与安装提示统一推荐该写法：`AGENTOBS_ENDPOINT`、`AGENTOBS_TOPIC_ID`、`AGENTOBS_API_KEY`、`AGENTOBS_SECRET_ID`、`AGENTOBS_SECRET_KEY`、`AGENTOBS_UIN`、`AGENTOBS_SERVICE_NAME`。
+- 原有的 `CLS_*` 名字全部保留兼容，已有配置无需改动；`AGENTOBS_*` 为空或纯空白时回落旧名，两者同时设置且值不同时以 `AGENTOBS_*` 为准并告警一次（只含变量名，不含值）。
+- 缺失项与非法 API Key / UIN 的提示改用 `AGENTOBS_*` 名字；401/403 日志提示同时提及新旧名字。
+
 ## [0.1.1] - 2026-12-09
 
 ### 新增

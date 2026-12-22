@@ -108,7 +108,7 @@ describe('CLSFlusher API Key transport', () => {
     expect(cls.received).toHaveLength(1)
     const log = logger.messages.join('\n')
     expect(log).toContain('401 (non-retryable')
-    expect(log).toContain('check CLS_API_KEY')
+    expect(log).toContain('check AGENTOBS_API_KEY')
     expect(log).toContain('name=chat unauthorized')
     expect(log).not.toContain('wrong-api-key')
   })
@@ -168,7 +168,7 @@ describe('CLSFlusher API Key transport', () => {
     expect(counts(flusher)).toEqual({ sent: 0, failed: 1 })
     const log = logger.messages.join('\n')
     expect(log).toContain('403 (non-retryable')
-    expect(log).toContain('check CLS_API_KEY')
+    expect(log).toContain('check AGENTOBS_API_KEY')
   })
 
   it('accepts an endpoint whose scheme is not lower case', async () => {

@@ -92,21 +92,23 @@ dsh plugin --profile harness remove tencentcloud-agentobs-sdk-dsh
 ### 环境变量（推荐）
 
 ```sh
-export CLS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
-export CLS_TOPIC_ID=your-topic-id
-export CLS_SERVICE_NAME=dsh-agent
+export AGENTOBS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
+export AGENTOBS_TOPIC_ID=your-topic-id
+export AGENTOBS_SERVICE_NAME=dsh-agent
 
 # 鉴权方式三选一，同时配置时优先级为 API Key > SecretId/SecretKey > UIN：
 # 方式 1（API Key）：
-export CLS_API_KEY=your-api-key
+export AGENTOBS_API_KEY=your-api-key
 # 方式 2（强鉴权）：SecretId + SecretKey
-# export CLS_SECRET_ID=your-secret-id
-# export CLS_SECRET_KEY=your-secret-key
+# export AGENTOBS_SECRET_ID=your-secret-id
+# export AGENTOBS_SECRET_KEY=your-secret-key
 # 方式 3（免鉴权/弱鉴权）：仅提供纯数字 UIN
-# export CLS_UIN=your-uin
+# export AGENTOBS_UIN=your-uin
 
 dsh --profile web
 ```
+
+旧的环境变量名 `CLS_*`（`CLS_ENDPOINT` 等）仍然兼容，已有配置无需改动。`AGENTOBS_*` 为空或纯空白时回落旧名；两者同时设置且值不同时以 `AGENTOBS_*` 为准，并告警一次（只含变量名，不含值）。
 
 ### 插件配置文件
 
@@ -149,13 +151,13 @@ dsh --profile web
 | 设置 | 默认值 | 说明 |
 | --- | --- | --- |
 | `enabled` | `true` | 禁用采集但不卸载插件 |
-| `endpoint` | `CLS_ENDPOINT` | CLS API 接入点 |
-| `topicId` | `CLS_TOPIC_ID` | CLS 日志主题 ID |
-| `apiKey` | `CLS_API_KEY` | CLS API Key。配置后优先使用，忽略 SecretId/SecretKey 与 `uin` |
-| `secretId` | `CLS_SECRET_ID` | 腾讯云 SecretId（强鉴权，未配置 API Key 时生效） |
-| `secretKey` | `CLS_SECRET_KEY` | 腾讯云 SecretKey（强鉴权，未配置 API Key 时生效） |
-| `uin` | `CLS_UIN` | 免鉴权（弱鉴权）上报的腾讯云 UIN（纯数字，仅在未配置 API Key 与 SecretId/SecretKey 时生效） |
-| `serviceName` | `deepseek-harness` | 服务名 |
+| `endpoint` | `AGENTOBS_ENDPOINT`（旧名 `CLS_ENDPOINT`） | CLS API 接入点 |
+| `topicId` | `AGENTOBS_TOPIC_ID`（旧名 `CLS_TOPIC_ID`） | CLS 日志主题 ID |
+| `apiKey` | `AGENTOBS_API_KEY`（旧名 `CLS_API_KEY`） | CLS API Key。配置后优先使用，忽略 SecretId/SecretKey 与 `uin` |
+| `secretId` | `AGENTOBS_SECRET_ID`（旧名 `CLS_SECRET_ID`） | 腾讯云 SecretId（强鉴权，未配置 API Key 时生效） |
+| `secretKey` | `AGENTOBS_SECRET_KEY`（旧名 `CLS_SECRET_KEY`） | 腾讯云 SecretKey（强鉴权，未配置 API Key 时生效） |
+| `uin` | `AGENTOBS_UIN`（旧名 `CLS_UIN`） | 免鉴权（弱鉴权）上报的腾讯云 UIN（纯数字，仅在未配置 API Key 与 SecretId/SecretKey 时生效） |
+| `serviceName` | `deepseek-harness` | 服务名；也读环境变量 `AGENTOBS_SERVICE_NAME`（旧名 `CLS_SERVICE_NAME`）、`OTEL_SERVICE_NAME` |
 | `captureContent` | `true` | 捕获 prompts/responses/tool 内容（设为 `false` 关闭） |
 | `contentMaxChars` | `128000` | 单个内容属性最大字符数 |
 | `batchMaxSize` | `32` | 每批上报最大 span 数 |

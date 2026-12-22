@@ -49,6 +49,7 @@ export function testResolvedConfig(overrides: Partial<ResolvedClsConfig> = {}): 
     flushIntervalMs: 5_000,
     retryTimes: 3,
     debug: false,
+    warnings: [],
     ...overrides,
   }
 }

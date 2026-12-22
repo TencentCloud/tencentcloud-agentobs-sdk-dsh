@@ -191,7 +191,7 @@ export class CLSFlusher {
         } else if (status >= 400 && status < 500) {
           // 401/403 will not fix themselves; point at the credentials instead of the data.
           const hint = status === 401 || status === 403
-            ? ' — CLS rejected the credentials, check CLS_API_KEY / secrets'
+            ? ' — CLS rejected the credentials, check AGENTOBS_API_KEY / CLS_API_KEY / secrets'
             : ''
           this.logger.warn(
             `[cls-dsh] ${status} (non-retryable${hint}), dropped ${batch.length} spans `

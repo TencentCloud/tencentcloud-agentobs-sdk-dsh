@@ -33,19 +33,23 @@ export function apply(ctx: Context, config: Config): void {
     return
   }
 
+  for (const warning of result.warnings) {
+    dsh.logger.warn(`[cls-dsh] ${warning}`)
+  }
+
   if ('missing' in result) {
     dsh.logger.warn(
       `[cls-dsh] CLS configuration incomplete — missing: ${result.missing.join(', ')}.\n`
-      + '  Option 1: Set environment variables:\n'
-      + '    export CLS_ENDPOINT=ap-guangzhou.cls.tencentcs.com\n'
-      + '    export CLS_TOPIC_ID=<your-topic-id>\n'
+      + '  Option 1: Set environment variables (legacy CLS_* names are still accepted):\n'
+      + '    export AGENTOBS_ENDPOINT=ap-guangzhou.cls.tencentcs.com\n'
+      + '    export AGENTOBS_TOPIC_ID=<your-topic-id>\n'
       + '    # API Key auth (takes precedence):\n'
-      + '    export CLS_API_KEY=<your-api-key>\n'
+      + '    export AGENTOBS_API_KEY=<your-api-key>\n'
       + '    # or strong auth:\n'
-      + '    export CLS_SECRET_ID=<your-secret-id>\n'
-      + '    export CLS_SECRET_KEY=<your-secret-key>\n'
+      + '    export AGENTOBS_SECRET_ID=<your-secret-id>\n'
+      + '    export AGENTOBS_SECRET_KEY=<your-secret-key>\n'
       + '    # or authless (weak auth) upload:\n'
-      + '    export CLS_UIN=<your-uin>\n'
+      + '    export AGENTOBS_UIN=<your-uin>\n'
       + '  Option 2: Edit plugin config at ~/.dsh/profiles/<profile>/cordis.patch.yml:\n'
       + '    - id: cls-observability\n'
       + '      config:\n'

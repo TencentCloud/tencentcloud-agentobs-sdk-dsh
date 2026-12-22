@@ -58,10 +58,22 @@ function testContext(existing: DshSession[] = []) {
   }
 }
 
+const ENV_KEYS = [
+  'AGENTOBS_ENDPOINT', 'CLS_ENDPOINT',
+  'AGENTOBS_TOPIC_ID', 'CLS_TOPIC_ID',
+  'AGENTOBS_API_KEY', 'CLS_API_KEY',
+  'AGENTOBS_SECRET_ID', 'CLS_SECRET_ID',
+  'AGENTOBS_SECRET_KEY', 'CLS_SECRET_KEY',
+  'AGENTOBS_UIN', 'CLS_UIN',
+  'AGENTOBS_SERVICE_NAME', 'CLS_SERVICE_NAME',
+  'OTEL_SERVICE_NAME', 'OTEL_RESOURCE_ATTRIBUTES',
+] as const
+
 beforeEach(() => {
   vi.clearAllMocks()
   for (const mock of Object.values(mocks.coordinator)) mock.mockReset()
   mocks.coordinator.shutdown.mockResolvedValue(undefined)
+  for (const key of ENV_KEYS) vi.stubEnv(key, '')
 })
 
 afterEach(() => {
@@ -89,9 +101,41 @@ describe('plugin lifecycle', () => {
     }))
 
     expect(mocks.DshClsCoordinator).not.toHaveBeenCalled()
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('missing: CLS_ENDPOINT'))
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('export CLS_ENDPOINT'))
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('missing: AGENTOBS_ENDPOINT'))
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('export AGENTOBS_ENDPOINT'))
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('cordis.patch.yml'))
+  })
+
+  it('logs env conflict warnings with variable names only and prefers AGENTOBS_*', () => {
+    vi.stubEnv('AGENTOBS_ENDPOINT', 'ap-shanghai.cls.tencentcs.com')
+    vi.stubEnv('CLS_ENDPOINT', 'ap-guangzhou.cls.tencentcs.com')
+    vi.stubEnv('AGENTOBS_API_KEY', 'secret-primary-key')
+    vi.stubEnv('CLS_API_KEY', 'secret-legacy-key')
+    const { context, logger } = testContext()
+
+    apply(context, testConfig({
+      endpoint: '',
+      apiKey: '',
+      secretId: '',
+      secretKey: '',
+    }))
+
+    expect(mocks.DshClsCoordinator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        endpoint: 'ap-shanghai.cls.tencentcs.com',
+        apiKey: 'secret-primary-key',
+      }),
+      logger,
+    )
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[cls-dsh] both AGENTOBS_ENDPOINT and CLS_ENDPOINT are set with different values, using AGENTOBS_ENDPOINT',
+    )
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[cls-dsh] both AGENTOBS_API_KEY and CLS_API_KEY are set with different values, using AGENTOBS_API_KEY',
+    )
+    const warnOutput = logger.warn.mock.calls.flat().join(' ')
+    expect(warnOutput).not.toContain('secret-primary-key')
+    expect(warnOutput).not.toContain('secret-legacy-key')
   })
 
   it('wires DSH events and shuts down in order', async () => {
